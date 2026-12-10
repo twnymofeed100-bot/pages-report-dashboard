@@ -54,6 +54,20 @@
 
   function postsOn(page, day) { return itemsOf(page).filter(function (p) { return p.day === day; }); }
 
+  /* قراءة جزئية: أقدم بوست اتقرأ بيحدد آخر نقطة نقدر نعد منها. أي يوم قبله أو هو نفسه مش مؤكد. */
+  function oldestDay(page) {
+    var d = null;
+    itemsOf(page).forEach(function (i) { if (i.day && (!d || i.day < d)) d = i.day; });
+    return d;
+  }
+  function dayKnown(page, day) {
+    if ((page.coverage || 'full') === 'full') return true;
+    var o = oldestDay(page);
+    return !!o && day > o;
+  }
+  /* بوستات اليوم لو العدد مؤكد، غير كده فاضي */
+  function knownPosts(page, day) { return dayKnown(page, day) ? postsOn(page, day) : []; }
+
   /* حالة فحص الكابشن: مقطوع أو ناقص = مش متفحص، مش سليم */
   function policyState(p) {
     var hasCaption = !!(p.caption || p.title);
@@ -119,7 +133,7 @@
     box.innerHTML = '';
     allDays.forEach(function (d) {
       var n = 0;
-      (DATA.pages || []).forEach(function (p) { n += postsOn(p, d).length; });
+      (DATA.pages || []).forEach(function (p) { n += knownPosts(p, d).length; });
       (DATA.channels || []).forEach(function (c) { n += postsOn(c, d).length; });
       var b = el('button', 'day' + (d === state.day ? ' on' : ''));
       b.appendChild(document.createTextNode(dayNum(d) + ' · ' + weekdayShort(d)));
@@ -132,7 +146,7 @@
 
   function renderKpis() {
     var fp = [], cp = [];
-    (DATA.pages || []).forEach(function (p) { fp = fp.concat(postsOn(p, state.day)); });
+    (DATA.pages || []).forEach(function (p) { fp = fp.concat(knownPosts(p, state.day)); });
     (DATA.channels || []).forEach(function (c) { cp = cp.concat(postsOn(c, state.day)); });
     var s = stats(fp.concat(cp));
     var partial = dayIsPartial(state.day);
@@ -164,16 +178,17 @@
     var wrap = el('div', 'week');
     var days = [];
     for (var i = 6; i >= 0; i--) days.push(addDays(state.day, -i));
-    var counts = days.map(function (d) { return postsOn(page, d).length; });
+    var counts = days.map(function (d) { return knownPosts(page, d).length; });
+    var known = days.map(function (d) { return dayKnown(page, d); });
     var max = Math.max.apply(null, counts.concat([1]));
     days.forEach(function (d, idx) {
       var b = el('button', 'wbar' + (d === state.day ? ' on' : ''));
-      b.appendChild(el('span', 'v', counts[idx] ? String(counts[idx]) : ''));
+      b.appendChild(el('span', 'v', !known[idx] ? '؟' : (counts[idx] ? String(counts[idx]) : '')));
       var bar = el('span', 'bar');
       bar.style.height = Math.max(3, Math.round((counts[idx] / max) * 34)) + 'px';
       b.appendChild(bar);
       b.appendChild(el('span', 'd', dayNum(d).split('/')[0]));
-      b.title = dayNum(d) + ' — ' + counts[idx] + ' بوست';
+      b.title = dayNum(d) + (known[idx] ? ' — ' + counts[idx] + ' بوست' : ' — العدد غير مؤكد');
       b.onclick = function () { state.day = d; render(); };
       wrap.appendChild(b);
     });
@@ -229,6 +244,14 @@
     head.appendChild(name);
     card.appendChild(head);
 
+    if (!dayKnown(page, state.day)) {
+      card.appendChild(weekBars(page));
+      var u = el('div', 'empty');
+      u.appendChild(el('b', null, 'العدد غير مؤكد لليوم ده'));
+      u.appendChild(document.createTextNode('فيسبوك من غير تسجيل دخول بيعرض آخر كام بوست بس، واليوم ده خارج اللي اتقرأ، فمش بنعرض رقم.'));
+      card.appendChild(u);
+      return card;
+    }
     var posts = postsOn(page, state.day);
     var s = stats(posts);
     var tally = el('div', 'tally');
@@ -327,7 +350,7 @@
   function personCard(ownerId) {
     var list = entitiesOf(ownerId);
     var posts = [];
-    list.forEach(function (x) { posts = posts.concat(postsOn(x.e, state.day)); });
+    list.forEach(function (x) { posts = posts.concat(x.kind === 'fb' ? knownPosts(x.e, state.day) : postsOn(x.e, state.day)); });
     var s = stats(posts);
     var card = el('div', 'card person');
     var head = el('div', 'card-head');
@@ -351,8 +374,9 @@
       var li = el('li');
       li.appendChild(el('span', 'pk ' + x.kind, x.kind === 'fb' ? 'فيسبوك' : 'يوتيوب'));
       li.appendChild(el('span', 'pn', x.e.name));
+      var okd = x.kind === 'fb' ? dayKnown(x.e, state.day) : true;
       var n = postsOn(x.e, state.day).length;
-      li.appendChild(el('span', 'pc', n + (n === 1 ? ' بوست' : ' بوست')));
+      li.appendChild(el('span', 'pc', okd ? n + ' بوست' : 'غير مؤكد'));
       ul.appendChild(li);
     });
     card.appendChild(ul);
