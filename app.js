@@ -54,8 +54,19 @@
 
   function postsOn(page, day) { return itemsOf(page).filter(function (p) { return p.day === day; }); }
 
+  /* حالة فحص الكابشن: مقطوع أو ناقص = مش متفحص، مش سليم */
+  function policyState(p) {
+    var hasCaption = !!(p.caption || p.title);
+    if (p.truncated || !hasCaption) return 'unassessed';
+    var st = (p.policy && p.policy.status) || 'unknown';
+    if (st === 'clean') return 'clean';
+    if (st === 'review') return 'review';
+    return 'unassessed';
+  }
+
   function stats(posts) {
-    var o = { total: posts.length, video: 0, photo: 0, text: 0, mixed: 0, long: 0, short: 0, noDur: 0, review: 0 };
+    var o = { total: posts.length, video: 0, photo: 0, text: 0, mixed: 0, long: 0, short: 0, noDur: 0,
+              review: 0, clean: 0, unassessed: 0 };
     posts.forEach(function (p) {
       var t = p.type || 'text';
       if (t === 'video' || t === 'short' || t === 'live') o.video++;
@@ -65,9 +76,41 @@
         else if (p.duration_s > state.threshold) o.long++;
         else o.short++;
       }
-      if (p.policy && p.policy.status === 'review') o.review++;
+      var ps = policyState(p);
+      o[ps]++;
     });
     return o;
+  }
+
+  /* أي صفحة بقراءة جزئية معناها إن الأرقام مرصودة، مش نهائية */
+  function dayIsPartial(day) {
+    var partial = false;
+    (DATA.pages || []).forEach(function (p) {
+      if ((p.coverage || 'full') !== 'full') partial = true;
+    });
+    (DATA.channels || []).forEach(function (c) {
+      if ((c.coverage || 'full') !== 'full') partial = true;
+    });
+    return partial;
+  }
+
+  /* ---------- المسؤولين ---------- */
+  var OWNERS = (DATA.owners || (DATA.meta && DATA.meta.owners) || []).filter(function (o) { return o && o.id; });
+
+  function ownerEntry(id) {
+    for (var i = 0; i < OWNERS.length; i++) if (OWNERS[i].id === id) return OWNERS[i];
+    return null;
+  }
+  function ownerLabel(id) {
+    if (!id) return 'من غير مسؤول';
+    var o = ownerEntry(id);
+    return (o && o.name) || id;
+  }
+  function entitiesOf(ownerId) {
+    var out = [];
+    (DATA.pages || []).forEach(function (p) { if ((p.owner || null) === ownerId) out.push({ kind: 'fb', e: p }); });
+    (DATA.channels || []).forEach(function (c) { if ((c.owner || null) === ownerId) out.push({ kind: 'yt', e: c }); });
+    return out;
   }
 
   /* ---------- render ---------- */
@@ -92,17 +135,29 @@
     (DATA.pages || []).forEach(function (p) { fp = fp.concat(postsOn(p, state.day)); });
     (DATA.channels || []).forEach(function (c) { cp = cp.concat(postsOn(c, state.day)); });
     var s = stats(fp.concat(cp));
+    var partial = dayIsPartial(state.day);
+    var wrap = el('div');
     var row = el('div', 'kpis');
-    [['n', s.total, 'بوست وفيديو النهاردة'],
+    [['n', s.total, (partial ? 'بوست وفيديو مرصود النهاردة' : 'بوست وفيديو النهاردة')],
      ['long', s.long, 'فيديو طويل (أكثر من ' + mmss(state.threshold) + ')'],
      ['short', s.short, 'فيديو قصير'],
-     ['', s.review, 'كابشن محتاج مراجعة']].forEach(function (k) {
+     ['review', s.review, 'كابشن محتاج مراجعة'],
+     ['unassessed', s.unassessed, 'كابشن مش متفحص']].forEach(function (k) {
       var kp = el('div', 'kpi ' + k[0]);
       kp.appendChild(el('div', 'n', String(k[1])));
       kp.appendChild(el('div', 'l', k[2]));
       row.appendChild(kp);
     });
-    return row;
+    wrap.appendChild(row);
+    if (partial) {
+      wrap.appendChild(el('p', 'covnote',
+        'الأرقام دي اللي اتقرأ فعلاً من الصفحات، مش نهائية: في صفحات بقراءة جزئية ممكن يكون ناقصها بوستات. ' +
+        '«مش متفحص» معناها إن الكابشن ناقص أو مقطوع، مش إنه سليم.'));
+    } else if (s.unassessed) {
+      wrap.appendChild(el('p', 'covnote',
+        '«مش متفحص» معناها إن الكابشن ناقص أو مقطوع، مش إنه سليم.'));
+    }
+    return wrap;
   }
 
   function weekBars(page) {
@@ -140,12 +195,13 @@
         p.duration_s > state.threshold ? 'طويل' : 'قصير'));
     }
     if (p.truncated) r1.appendChild(el('span', 'pill unknown', 'كابشن مقطوع'));
-    var ps = (p.policy && p.policy.status) || 'unknown';
+    var ps = policyState(p);
     r1.appendChild(el('span', 'pill ' + (ps === 'clean' ? 'ok' : ps === 'review' ? 'review' : 'unknown'),
       ps === 'clean' ? 'الكابشن سليم' : ps === 'review' ? 'يحتاج مراجعة' : 'مش متفحص'));
     body.appendChild(r1);
 
     var capText = p.caption || p.title || '';
+    if (capText && p.truncated) capText += ' …';
     var cap = el('div', 'cap' + (capText ? '' : ' none'), capText || 'بدون كابشن');
     cap.onclick = function () { cap.classList.toggle('open'); };
     body.appendChild(cap);
@@ -166,6 +222,7 @@
       name.appendChild(a);
     }
     if (page.followers) name.appendChild(el('span', 'badge none', page.followers + ' متابع'));
+    if (page.owner) name.appendChild(el('span', 'badge owner', ownerLabel(page.owner)));
     var cov = page.coverage || 'full';
     name.appendChild(el('span', 'badge ' + cov,
       cov === 'full' ? 'قراءة كاملة' : cov === 'partial' ? 'قراءة جزئية' : 'مفيش قراءة'));
@@ -175,7 +232,7 @@
     var posts = postsOn(page, state.day);
     var s = stats(posts);
     var tally = el('div', 'tally');
-    [['بوستات', s.total], ['فيديو', s.video], ['صور', s.photo], ['نص', s.text],
+    [['بوستات' + (cov !== 'full' ? ' مرصودة' : ''), s.total], ['فيديو', s.video], ['صور', s.photo], ['نص', s.text],
      ['طويل', s.long], ['قصير', s.short]].forEach(function (x) {
       if (x[0] === 'نص' && !x[1]) return;
       var t = el('span', 't', x[0]);
@@ -188,6 +245,11 @@
       tally.appendChild(t2);
     }
     card.appendChild(tally);
+    if (cov === 'partial') {
+      card.appendChild(el('p', 'covnote', 'الأرقام دي من قراءة جزئية — ممكن يكون فيه بوستات مش ظاهرة.'));
+    } else if (cov !== 'full') {
+      card.appendChild(el('p', 'covnote', 'الصفحة دي متقرتش، فالأرقام مش نهائية.'));
+    }
     card.appendChild(weekBars(page));
 
     if (!posts.length) {
@@ -214,6 +276,7 @@
       a.href = ch.url; a.target = '_blank'; a.rel = 'noopener';
       name.appendChild(a);
     }
+    if (ch.owner) name.appendChild(el('span', 'badge owner', ownerLabel(ch.owner)));
     head.appendChild(name);
     card.appendChild(head);
 
@@ -261,6 +324,71 @@
     return sec;
   }
 
+  function personCard(ownerId) {
+    var list = entitiesOf(ownerId);
+    var posts = [];
+    list.forEach(function (x) { posts = posts.concat(postsOn(x.e, state.day)); });
+    var s = stats(posts);
+    var card = el('div', 'card person');
+    var head = el('div', 'card-head');
+    var name = el('div', 'name');
+    name.appendChild(el('h3', null, ownerLabel(ownerId)));
+    name.appendChild(el('span', 'badge none', list.length + ' صفحة وقناة'));
+    head.appendChild(name);
+    card.appendChild(head);
+
+    var tally = el('div', 'tally');
+    [['بوستات', s.total], ['طويل', s.long], ['قصير', s.short],
+     ['مراجعة', s.review], ['مش متفحص', s.unassessed]].forEach(function (x) {
+      var t = el('span', 't', x[0]);
+      t.appendChild(el('b', null, String(x[1])));
+      tally.appendChild(t);
+    });
+    card.appendChild(tally);
+
+    var ul = el('ul', 'plist');
+    list.forEach(function (x) {
+      var li = el('li');
+      li.appendChild(el('span', 'pk ' + x.kind, x.kind === 'fb' ? 'فيسبوك' : 'يوتيوب'));
+      li.appendChild(el('span', 'pn', x.e.name));
+      var n = postsOn(x.e, state.day).length;
+      li.appendChild(el('span', 'pc', n + (n === 1 ? ' بوست' : ' بوست')));
+      ul.appendChild(li);
+    });
+    card.appendChild(ul);
+
+    if (s.review) card.appendChild(el('p', 'note', 'فيه ' + s.review + ' كابشن محتاج مراجعة في شغل ' + ownerLabel(ownerId) + '.'));
+    else if (s.unassessed) card.appendChild(el('p', 'covnote', 'فيه ' + s.unassessed + ' كابشن مش متفحص، يعني محتاج قراءة كاملة قبل الحكم.'));
+    return card;
+  }
+
+  function peopleSection() {
+    var ids = [];
+    OWNERS.forEach(function (o) { ids.push(o.id); });
+    var anyOwner = false;
+    (DATA.pages || []).concat(DATA.channels || []).forEach(function (x) {
+      if (x.owner) { anyOwner = true; if (ids.indexOf(x.owner) < 0) ids.push(x.owner); }
+    });
+    var cards = [];
+    if (anyOwner) {
+      ids.forEach(function (id) { if (entitiesOf(id).length) cards.push(personCard(id)); });
+      if (entitiesOf(null).length) cards.push(personCard(null));
+    }
+    var sec = el('section', 'section');
+    var head = el('div', 'section-head');
+    head.appendChild(el('span', 'dot people'));
+    head.appendChild(el('h2', null, 'نتايج الأشخاص'));
+    head.appendChild(el('span', 'count', String(cards.length)));
+    sec.appendChild(head);
+    if (!anyOwner) {
+      var e = el('div', 'empty');
+      e.appendChild(el('b', null, 'لسه مفيش مسؤولين متحددين'));
+      e.appendChild(document.createTextNode('لما تبعت الأسماء ومين مسؤول عن أنهي صفحة أو قناة، كل واحد هيبقى ليه كارت بنتايج شغله هنا.'));
+      sec.appendChild(e);
+    } else cards.forEach(function (c) { sec.appendChild(c); });
+    return sec;
+  }
+
   function render() {
     var chip = document.getElementById('threshold-chip');
     chip.innerHTML = '';
@@ -285,6 +413,7 @@
     var app = document.getElementById('app');
     app.innerHTML = '';
     app.appendChild(renderKpis());
+    app.appendChild(peopleSection());
 
     var fbCards = (DATA.pages || []).map(pageCard);
     app.appendChild(section('فيسبوك', 'fb', (DATA.pages || []).length, fbCards,
