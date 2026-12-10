@@ -1,7 +1,7 @@
 /* بيانات التقرير — ده الملف الوحيد اللي بيتغير كل يوم */
 window.REPORT_DATA = {
  "meta": {
-  "generated_at": "2026-12-10T16:40:00+02:00",
+  "generated_at": "2026-12-10T18:42:00+02:00",
   "timezone": "Africa/Cairo",
   "threshold_seconds": 90,
   "owners": [
@@ -809,6 +809,32 @@ window.REPORT_DATA = {
       "status": "clean",
       "note": ""
      }
+    },
+    {
+     "iso": "2026-12-10T18:08:00+02:00",
+     "approx": true,
+     "truncated": false,
+     "caption": "من كواليس فيلم «المصيف» 🌊❤️",
+     "type": "video",
+     "duration_s": 11,
+     "perm": "",
+     "policy": {
+      "status": "clean",
+      "note": ""
+     }
+    },
+    {
+     "iso": "2026-12-10T17:41:00+02:00",
+     "approx": true,
+     "truncated": false,
+     "caption": "من كواليس فيلم المصيف 🏖️❤️",
+     "type": "photo",
+     "duration_s": null,
+     "perm": "",
+     "policy": {
+      "status": "clean",
+      "note": ""
+     }
     }
    ],
    "owner": "tony"
@@ -836,8 +862,8 @@ window.REPORT_DATA = {
     {
      "iso": "2026-12-10T12:00:00.000Z",
      "approx": false,
-     "truncated": true,
-     "caption": "القهوجي لما يلاقي أهلك قاعدين معاك",
+     "truncated": false,
+     "caption": "القهوجي لما يلاقي أهلك قاعدين معاك 😂 #بيت_بابا2",
      "type": "video",
      "duration_s": 87,
      "perm": "https://www.facebook.com/reel/1729317652132845/",
