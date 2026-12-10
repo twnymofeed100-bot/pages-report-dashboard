@@ -92,7 +92,7 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 .section-head .count{color:var(--ink-3);font-size:13px}
 
 /* kpi row */
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:10px}
 .kpi{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
   padding:14px 16px;
@@ -101,6 +101,8 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 .kpi .l{color:var(--ink-2);font-size:12.5px;margin-top:2px}
 .kpi.long .n{color:#8a4b00}
 .kpi.short .n{color:var(--brand)}
+.kpi.review .n{color:var(--warn)}
+.kpi.unassessed .n{color:var(--ink-3)}
 
 /* page card */
 .card{
@@ -119,6 +121,7 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 .badge.partial{background:var(--warn-soft);color:var(--warn);border-color:#f2ddb8}
 .badge.full{background:var(--good-soft);color:var(--good);border-color:#cfe8da}
 .badge.none{background:#f1f2f5;color:var(--ink-3)}
+.badge.owner{background:#eef3fa;color:#1f4b8f;border-color:#dbe6f6}
 
 .tally{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 .t{
@@ -158,6 +161,8 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 .cap.open{display:block}
 .cap.none{color:var(--ink-3);font-style:normal}
 .note{color:var(--warn);font-size:12px;margin-top:4px}
+.covnote{color:var(--ink-3);font-size:12px;line-height:1.6;margin:0 0 18px}
+.card .covnote{margin:6px 0 0}
 
 .empty{
   background:var(--card);border:1px dashed #cfd6e2;border-radius:var(--radius);
@@ -171,9 +176,21 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 
 @media (max-width:760px){
   .kpis{grid-template-columns:repeat(2,1fr)}
+  .kpis .kpi:last-child{grid-column:1 / -1}
+  .covnote{margin-bottom:14px}
   .top{padding:16px}
   main{padding:16px}
   .days{padding:10px 16px}
   .post{grid-template-columns:52px 1fr;gap:9px}
   .foot{padding:0 16px 30px}
 }
+
+/* people */
+.dot.people{background:#6b3fa0}
+.plist{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid #eef0f4}
+.plist li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f2f4f7;font-size:13px}
+.plist .pk{font-size:11px;padding:1px 7px;border-radius:5px;background:#f2f3f6;color:#5b6270}
+.plist .pk.fb{background:#eaf1fd;color:#1b4fa8}
+.plist .pk.yt{background:#fdeeee;color:#b02a2a}
+.plist .pn{flex:1;color:var(--ink)}
+.plist .pc{color:var(--ink-3);font-variant-numeric:tabular-nums}
