@@ -4,6 +4,7 @@ window.REPORT_DATA = {
   "generated_at": "2026-12-10T18:42:00+02:00",
   "timezone": "Africa/Cairo",
   "threshold_seconds": 90,
+  "levels": { "safe": "سليم", "medium": "متوسط الخطورة", "dangerous": "خطير", "review": "محتاج مراجعة" },
   "owners": [
    {
     "id": "tony",
