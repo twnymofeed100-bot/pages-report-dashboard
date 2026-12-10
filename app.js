@@ -50,7 +50,22 @@
     return Object.keys(s).sort().reverse();
   })();
 
-  var state = { day: allDays[0] || null, threshold: THRESHOLD };
+  var state = { day: allDays[0] || null, threshold: THRESHOLD, view: 'report', allDays: false };
+
+  /* مستويات الكابشن: الأسماء في data.js تحت meta.levels */
+  var LEVEL_DEFAULT = { safe: 'سليم', medium: 'متوسط الخطورة', dangerous: 'خطير', review: 'محتاج مراجعة' };
+  var LEVELS = Object.assign({}, LEVEL_DEFAULT, (DATA.meta && DATA.meta.levels) || {});
+  var LEVEL_ORDER = ['dangerous', 'medium', 'review', 'safe'];
+  function levelOf(p) {
+    var hasCaption = !!(p.caption || p.title);
+    if (p.truncated || !hasCaption) return 'review';
+    if (p.level && LEVELS[p.level]) return p.level;
+    var st = (p.policy && p.policy.status) || '';
+    if (st === 'clean') return 'safe';
+    if (st === 'review') return 'medium';
+    if (st === 'dangerous') return 'dangerous';
+    return 'review';
+  }
 
   function postsOn(page, day) { return itemsOf(page).filter(function (p) { return p.day === day; }); }
 
@@ -154,9 +169,7 @@
     var row = el('div', 'kpis');
     [['n', s.total, (partial ? 'بوست وفيديو مرصود النهاردة' : 'بوست وفيديو النهاردة')],
      ['long', s.long, 'فيديو طويل (أكثر من ' + mmss(state.threshold) + ')'],
-     ['short', s.short, 'فيديو قصير'],
-     ['review', s.review, 'كابشن محتاج مراجعة'],
-     ['unassessed', s.unassessed, 'كابشن مش متفحص']].forEach(function (k) {
+     ['short', s.short, 'فيديو قصير']].forEach(function (k) {
       var kp = el('div', 'kpi ' + k[0]);
       kp.appendChild(el('div', 'n', String(k[1])));
       kp.appendChild(el('div', 'l', k[2]));
@@ -165,11 +178,7 @@
     wrap.appendChild(row);
     if (partial) {
       wrap.appendChild(el('p', 'covnote',
-        'الأرقام دي اللي اتقرأ فعلاً من الصفحات، مش نهائية: في صفحات بقراءة جزئية ممكن يكون ناقصها بوستات. ' +
-        '«مش متفحص» معناها إن الكابشن ناقص أو مقطوع، مش إنه سليم.'));
-    } else if (s.unassessed) {
-      wrap.appendChild(el('p', 'covnote',
-        '«مش متفحص» معناها إن الكابشن ناقص أو مقطوع، مش إنه سليم.'));
+        'الأرقام دي اللي اتقرأ فعلاً من الصفحات، مش نهائية: في صفحات بقراءة جزئية ممكن يكون ناقصها بوستات.'));
     }
     return wrap;
   }
@@ -209,19 +218,12 @@
       else r1.appendChild(el('span', 'pill ' + (p.duration_s > state.threshold ? 'long' : 'short'),
         p.duration_s > state.threshold ? 'طويل' : 'قصير'));
     }
-    if (p.truncated) r1.appendChild(el('span', 'pill unknown', 'كابشن مقطوع'));
-    var ps = policyState(p);
-    r1.appendChild(el('span', 'pill ' + (ps === 'clean' ? 'ok' : ps === 'review' ? 'review' : 'unknown'),
-      ps === 'clean' ? 'الكابشن سليم' : ps === 'review' ? 'يحتاج مراجعة' : 'مش متفحص'));
     body.appendChild(r1);
-
-    var capText = p.caption || p.title || '';
-    if (capText && p.truncated) capText += ' …';
-    var cap = el('div', 'cap' + (capText ? '' : ' none'), capText || 'بدون كابشن');
-    cap.onclick = function () { cap.classList.toggle('open'); };
-    body.appendChild(cap);
-
-    if (p.policy && p.policy.note) body.appendChild(el('div', 'note', p.policy.note));
+    if (p.perm) {
+      var lk = el('a', 'plink', 'افتح البوست');
+      lk.href = p.perm; lk.target = '_blank'; lk.rel = 'noopener';
+      body.appendChild(lk);
+    }
     li.appendChild(body);
     return li;
   }
@@ -361,8 +363,7 @@
     card.appendChild(head);
 
     var tally = el('div', 'tally');
-    [['بوستات', s.total], ['طويل', s.long], ['قصير', s.short],
-     ['مراجعة', s.review], ['مش متفحص', s.unassessed]].forEach(function (x) {
+    [['بوستات', s.total], ['طويل', s.long], ['قصير', s.short]].forEach(function (x) {
       var t = el('span', 't', x[0]);
       t.appendChild(el('b', null, String(x[1])));
       tally.appendChild(t);
@@ -381,8 +382,6 @@
     });
     card.appendChild(ul);
 
-    if (s.review) card.appendChild(el('p', 'note', 'فيه ' + s.review + ' كابشن محتاج مراجعة في شغل ' + ownerLabel(ownerId) + '.'));
-    else if (s.unassessed) card.appendChild(el('p', 'covnote', 'فيه ' + s.unassessed + ' كابشن مش متفحص، يعني محتاج قراءة كاملة قبل الحكم.'));
     return card;
   }
 
@@ -413,6 +412,102 @@
     return sec;
   }
 
+  function captionRow(p) {
+    var lv = levelOf(p);
+    var li = el('li', 'crow lv-' + lv);
+    var top = el('div', 'ctop');
+    top.appendChild(el('span', 'clv ' + lv, LEVELS[lv]));
+    top.appendChild(el('span', 'ctime', dayNum(p.day) + ' ' + (p.iso ? (p.approx ? '~' : '') + localTime(p.iso) : '')));
+    if (p.truncated) top.appendChild(el('span', 'cflag', 'الكابشن مقطوع'));
+    li.appendChild(top);
+    li.appendChild(el('div', 'ctext', p.caption || p.title || 'بدون كابشن'));
+    if (p.policy && p.policy.note) li.appendChild(el('div', 'note', p.policy.note));
+    if (p.perm) {
+      var lk = el('a', 'plink', 'افتح البوست');
+      lk.href = p.perm; lk.target = '_blank'; lk.rel = 'noopener';
+      li.appendChild(lk);
+    }
+    return li;
+  }
+
+  function captionItems(src, kind) {
+    var out = [];
+    itemsOf(src).forEach(function (p) {
+      if (!state.allDays && p.day !== state.day) return;
+      if (!state.allDays && kind === 'fb' && !dayKnown(src, state.day)) return;
+      out.push(p);
+    });
+    out.sort(function (a, b) { return new Date(b.iso) - new Date(a.iso); });
+    return out;
+  }
+
+  function captionsView() {
+    var wrap = el('div');
+    var groups = [];
+    (DATA.pages || []).forEach(function (pg) { groups.push({ kind: 'fb', e: pg, items: captionItems(pg, 'fb') }); });
+    (DATA.channels || []).forEach(function (ch) { groups.push({ kind: 'yt', e: ch, items: captionItems(ch, 'yt') }); });
+
+    var counts = {};
+    LEVEL_ORDER.forEach(function (k) { counts[k] = 0; });
+    var total = 0;
+    groups.forEach(function (g) { g.items.forEach(function (p) { counts[levelOf(p)]++; total++; }); });
+
+    var row = el('div', 'kpis lvk');
+    LEVEL_ORDER.forEach(function (k) {
+      var kp = el('div', 'kpi lv-' + k);
+      kp.appendChild(el('div', 'n', String(counts[k])));
+      kp.appendChild(el('div', 'l', LEVELS[k]));
+      row.appendChild(kp);
+    });
+    wrap.appendChild(row);
+
+    var tg = el('label', 'allday');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = state.allDays;
+    cb.onchange = function () { state.allDays = cb.checked; render(); };
+    tg.appendChild(cb);
+    tg.appendChild(document.createTextNode(' كل الكابشنات اللي اتقرأت (مش اليوم المحدد بس)'));
+    wrap.appendChild(tg);
+    wrap.appendChild(el('p', 'covnote',
+      'التصنيف ده قراءة أولية لنص الكابشن بس، مش حكم فيسبوك. «' + LEVELS.review + '» معناها إن الكابشن مقطوع أو ناقص ومحتاج قراءة كاملة. ' +
+      'الكابشنات اللي من صفحات بقراءة جزئية هي اللي اتقرأت فقط.'));
+
+    var fbCards = [], ytCards = [];
+    groups.forEach(function (g) {
+      var card = el('div', 'card');
+      var head = el('div', 'card-head');
+      var name = el('div', 'name');
+      name.appendChild(el('h3', null, g.e.name));
+      name.appendChild(el('span', 'badge none', g.items.length + ' كابشن'));
+      head.appendChild(name);
+      card.appendChild(head);
+      if (!g.items.length) {
+        var em = el('div', 'empty');
+        em.appendChild(el('b', null, 'مفيش كابشنات متقرية هنا'));
+        card.appendChild(em);
+      } else {
+        var ul = el('ul', 'clist');
+        g.items.forEach(function (p) { ul.appendChild(captionRow(p)); });
+        card.appendChild(ul);
+      }
+      (g.kind === 'fb' ? fbCards : ytCards).push(card);
+    });
+    wrap.appendChild(section('فيسبوك', 'fb', fbCards.length, fbCards, ''));
+    wrap.appendChild(section('يوتيوب', 'yt', ytCards.length, ytCards,
+      'مستنيين أسماء القنوات، وبعدها كابشناتها هتظهر هنا.'));
+    return wrap;
+  }
+
+  function tabsBar() {
+    var nav = el('div', 'tabs');
+    [['report', 'التقرير: الأرقام والمدد'], ['captions', 'الكابشنات وتصنيفها']].forEach(function (t) {
+      var b = el('button', 'tab' + (state.view === t[0] ? ' on' : ''), t[1]);
+      b.onclick = function () { state.view = t[0]; render(); };
+      nav.appendChild(b);
+    });
+    return nav;
+  }
+
   function render() {
     var chip = document.getElementById('threshold-chip');
     chip.innerHTML = '';
@@ -436,6 +531,12 @@
 
     var app = document.getElementById('app');
     app.innerHTML = '';
+    app.appendChild(tabsBar());
+    if (state.view === 'captions') {
+      app.appendChild(captionsView());
+      document.getElementById('foot-method').textContent = (DATA.meta && DATA.meta.method_note) || '';
+      return;
+    }
     app.appendChild(renderKpis());
     app.appendChild(peopleSection());
 
