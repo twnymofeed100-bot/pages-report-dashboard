@@ -92,7 +92,8 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 .section-head .count{color:var(--ink-3);font-size:13px}
 
 /* kpi row */
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:10px}
+.kpis.lvk{grid-template-columns:repeat(4,1fr)}
 .kpi{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
   padding:14px 16px;
@@ -176,7 +177,7 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 
 @media (max-width:760px){
   .kpis{grid-template-columns:repeat(2,1fr)}
-  .kpis .kpi:last-child{grid-column:1 / -1}
+  .kpis.lvk{grid-template-columns:repeat(2,1fr)}
   .covnote{margin-bottom:14px}
   .top{padding:16px}
   main{padding:16px}
@@ -194,3 +195,26 @@ main{padding:22px 24px 40px;max-width:1180px;margin:0 auto}
 .plist .pk.yt{background:#fdeeee;color:#b02a2a}
 .plist .pn{flex:1;color:var(--ink)}
 .plist .pc{color:var(--ink-3);font-variant-numeric:tabular-nums}
+
+/* tabs */
+.tabs{display:flex;gap:8px;margin:0 0 18px}
+.tab{border:1px solid #d9dde5;background:#fff;color:var(--ink-2);padding:9px 16px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab.on{background:#1f4b8f;color:#fff;border-color:#1f4b8f}
+/* captions */
+.allday{display:block;font-size:13px;color:var(--ink-2);margin:4px 0 8px;cursor:pointer}
+.clist{list-style:none;margin:0;padding:0}
+.crow{padding:12px 0;border-top:1px solid #eef0f4}
+.ctop{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.ctime{color:var(--ink-3);font-size:12px;font-variant-numeric:tabular-nums}
+.cflag{font-size:11.5px;color:#8b93a1}
+.ctext{font-size:15px;line-height:1.7;white-space:pre-wrap}
+.clv{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:6px}
+.clv.safe{background:var(--good-soft);color:var(--good)}
+.clv.medium{background:#fdf1de;color:#a35b00}
+.clv.dangerous{background:#fde8e8;color:#b02a2a}
+.clv.review{background:#f2f3f6;color:#5b6270}
+.kpi.lv-safe .n{color:var(--good)}
+.kpi.lv-medium .n{color:#a35b00}
+.kpi.lv-dangerous .n{color:#b02a2a}
+.kpi.lv-review .n{color:var(--ink-3)}
+.plink{font-size:12px;color:#1f4b8f}
